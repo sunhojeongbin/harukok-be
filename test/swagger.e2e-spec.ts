@@ -1,5 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
@@ -381,6 +383,36 @@ describe('Swagger /docs (e2e)', () => {
           'UserMeResponseDto',
         ].sort(),
       );
+    });
+
+    it('Postman 컬렉션(docs/postman)은 문서의 모든 API 를 빠짐없이 담는다 — API 를 추가 · 변경하면 컬렉션도 고친다', () => {
+      interface Item {
+        item?: Item[];
+        request?: { method: string; url: { raw: string } };
+      }
+      const collect = (items: Item[]): string[] =>
+        items.flatMap((it) =>
+          it.item
+            ? collect(it.item)
+            : it.request
+              ? [
+                  `${it.request.method} ${
+                    it.request.url.raw.replace('{{baseUrl}}', '').split('?')[0]
+                  }`.replace(/\{\{(\w+)\}\}/g, '{$1}'),
+                ]
+              : [],
+        );
+      const collection = JSON.parse(
+        readFileSync(
+          join(__dirname, '../docs/postman/harukok.postman_collection.json'),
+          'utf8',
+        ),
+      ) as { item: Item[] };
+      const documented = Object.entries(doc.paths).flatMap(([path, ops]) =>
+        Object.keys(ops).map((method) => `${method.toUpperCase()} ${path}`),
+      );
+
+      expect(collect(collection.item).sort()).toEqual(documented.sort());
     });
 
     it('Bearer 인증 스키마를 등록한다', () => {
