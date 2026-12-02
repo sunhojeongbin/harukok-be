@@ -17,5 +17,8 @@ export function setupSwagger(app: INestApplication): void {
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup(SWAGGER_PATH, app, document);
+  // Authorize 한 토큰을 새로고침 후에도 유지 (브라우저 localStorage, 개발 · 테스트에서만 켜지는 화면)
+  SwaggerModule.setup(SWAGGER_PATH, app, document, {
+    swaggerOptions: { persistAuthorization: true },
+  });
 }

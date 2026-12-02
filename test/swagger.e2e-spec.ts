@@ -5,6 +5,10 @@ import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { setupSwagger } from '../src/common/swagger/setup-swagger';
+import {
+  DEV_TEST_ID_TOKEN,
+  DEV_TEST_PROVIDER,
+} from '../src/modules/auth/social/dev-test-login';
 
 interface OpenApiDoc {
   info: { title: string };
@@ -23,6 +27,17 @@ interface OpenApiDoc {
           example?: unknown;
           schema?: { example?: unknown };
         }[];
+        requestBody?: {
+          content: Record<
+            string,
+            {
+              examples?: Record<
+                string,
+                { summary?: string; value: Record<string, unknown> }
+              >;
+            }
+          >;
+        };
       }
     >
   >;
@@ -73,6 +88,15 @@ describe('Swagger /docs (e2e)', () => {
     expect(res.text).toContain('swagger-ui');
   });
 
+  it('Swagger UI 는 Authorize 한 토큰을 새로고침 후에도 유지한다', async () => {
+    const res = await request(app.getHttpServer()).get(
+      '/docs/swagger-ui-init.js',
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.text).toMatch(/"persistAuthorization":\s*true/);
+  });
+
   describe('GET /docs-json', () => {
     let doc: OpenApiDoc;
 
@@ -115,6 +139,32 @@ describe('Swagger /docs (e2e)', () => {
         '400',
         '401',
       ]);
+    });
+
+    it('로그인 요청 본문의 첫 예시는 테스트 계정 로그인이다 (기본값 그대로 Execute 하면 로그인된다)', () => {
+      const examples =
+        doc.paths['/auth/social/login']?.post.requestBody?.content[
+          'application/json'
+        ]?.examples ?? {};
+      const [first] = Object.values(examples);
+
+      expect(first?.value).toEqual({
+        provider: DEV_TEST_PROVIDER,
+        idToken: DEV_TEST_ID_TOKEN,
+        deviceId: 'swagger',
+      });
+    });
+
+    it('로그인 애플 예시에는 필수인 authorizationCode 가 있다', () => {
+      const examples =
+        doc.paths['/auth/social/login']?.post.requestBody?.content[
+          'application/json'
+        ]?.examples ?? {};
+      const apple = Object.values(examples).find(
+        (e) => e.value.provider === 'APPLE',
+      );
+
+      expect(apple?.value.authorizationCode).toEqual(expect.any(String));
     });
 
     it('POST /auth/token/refresh 는 200·400·401, 인증 없음', () => {
