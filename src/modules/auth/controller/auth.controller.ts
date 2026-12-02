@@ -9,6 +9,7 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiBody,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
@@ -22,6 +23,7 @@ import {
 import { ErrorResponseDto } from '../../../common/swagger/error-response.dto';
 import { RefreshTokenResponseDto, SessionRequestDto } from '../dto/session.dto';
 import { SocialLoginRequestDto } from '../dto/social-login.request.dto';
+import { SOCIAL_LOGIN_EXAMPLES } from '../dto/swagger-docs';
 import { SocialLoginResponseDto } from '../dto/social-login.response.dto';
 import { LogoutUseCase } from '../usecases/logout.usecase';
 import { RefreshTokenUseCase } from '../usecases/refresh-token.usecase';
@@ -43,6 +45,7 @@ export class AuthController {
     description:
       '카카오·애플·구글 통합. 신규 가입 시 현행 이용약관에 자동 동의로 기록. 기기당 세션 1개, 최대 3대 (초과 시 가장 오래된 기기 자동 폐기). 인증 없음',
   })
+  @ApiBody({ type: SocialLoginRequestDto, examples: SOCIAL_LOGIN_EXAMPLES })
   @ApiOkResponse({ type: SocialLoginResponseDto })
   @ApiBadRequestResponse({
     type: ErrorResponseDto,

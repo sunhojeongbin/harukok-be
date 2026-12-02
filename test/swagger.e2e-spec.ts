@@ -1,10 +1,16 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { setupSwagger } from '../src/common/swagger/setup-swagger';
+import {
+  DEV_TEST_ID_TOKEN,
+  DEV_TEST_PROVIDER,
+} from '../src/modules/auth/social/dev-test-login';
 
 interface OpenApiDoc {
   info: { title: string };
@@ -23,6 +29,17 @@ interface OpenApiDoc {
           example?: unknown;
           schema?: { example?: unknown };
         }[];
+        requestBody?: {
+          content: Record<
+            string,
+            {
+              examples?: Record<
+                string,
+                { summary?: string; value: Record<string, unknown> }
+              >;
+            }
+          >;
+        };
       }
     >
   >;
@@ -73,6 +90,15 @@ describe('Swagger /docs (e2e)', () => {
     expect(res.text).toContain('swagger-ui');
   });
 
+  it('Swagger UI 는 Authorize 한 토큰을 새로고침 후에도 유지한다', async () => {
+    const res = await request(app.getHttpServer()).get(
+      '/docs/swagger-ui-init.js',
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.text).toMatch(/"persistAuthorization":\s*true/);
+  });
+
   describe('GET /docs-json', () => {
     let doc: OpenApiDoc;
 
@@ -115,6 +141,32 @@ describe('Swagger /docs (e2e)', () => {
         '400',
         '401',
       ]);
+    });
+
+    it('로그인 요청 본문의 첫 예시는 테스트 계정 로그인이다 (기본값 그대로 Execute 하면 로그인된다)', () => {
+      const examples =
+        doc.paths['/auth/social/login']?.post.requestBody?.content[
+          'application/json'
+        ]?.examples ?? {};
+      const [first] = Object.values(examples);
+
+      expect(first?.value).toEqual({
+        provider: DEV_TEST_PROVIDER,
+        idToken: DEV_TEST_ID_TOKEN,
+        deviceId: 'swagger',
+      });
+    });
+
+    it('로그인 애플 예시에는 필수인 authorizationCode 가 있다', () => {
+      const examples =
+        doc.paths['/auth/social/login']?.post.requestBody?.content[
+          'application/json'
+        ]?.examples ?? {};
+      const apple = Object.values(examples).find(
+        (e) => e.value.provider === 'APPLE',
+      );
+
+      expect(apple?.value.authorizationCode).toEqual(expect.any(String));
     });
 
     it('POST /auth/token/refresh 는 200·400·401, 인증 없음', () => {
@@ -331,6 +383,36 @@ describe('Swagger /docs (e2e)', () => {
           'UserMeResponseDto',
         ].sort(),
       );
+    });
+
+    it('Postman 컬렉션(docs/postman)은 문서의 모든 API 를 빠짐없이 담는다 — API 를 추가 · 변경하면 컬렉션도 고친다', () => {
+      interface Item {
+        item?: Item[];
+        request?: { method: string; url: { raw: string } };
+      }
+      const collect = (items: Item[]): string[] =>
+        items.flatMap((it) =>
+          it.item
+            ? collect(it.item)
+            : it.request
+              ? [
+                  `${it.request.method} ${
+                    it.request.url.raw.replace('{{baseUrl}}', '').split('?')[0]
+                  }`.replace(/\{\{(\w+)\}\}/g, '{$1}'),
+                ]
+              : [],
+        );
+      const collection = JSON.parse(
+        readFileSync(
+          join(__dirname, '../docs/postman/harukok.postman_collection.json'),
+          'utf8',
+        ),
+      ) as { item: Item[] };
+      const documented = Object.entries(doc.paths).flatMap(([path, ops]) =>
+        Object.keys(ops).map((method) => `${method.toUpperCase()} ${path}`),
+      );
+
+      expect(collect(collection.item).sort()).toEqual(documented.sort());
     });
 
     it('Bearer 인증 스키마를 등록한다', () => {

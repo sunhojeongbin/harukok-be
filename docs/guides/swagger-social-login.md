@@ -30,7 +30,7 @@
 
 1. 브라우저로 `http://localhost:3000/docs` 를 연다 (운영에서는 Swagger 가 꺼져 있다)
 2. **auth → POST /auth/social/login → Try it out**
-3. 요청 본문에 아래를 넣고 **Execute**
+3. 본문을 고치지 말고 그대로 **Execute**. 예시 목록(Examples)의 첫 번째 **테스트 계정 로그인**이 기본으로 채워진다
 
    ```json
    {
@@ -39,6 +39,9 @@
      "deviceId": "swagger"
    }
    ```
+
+   - 예시 목록의 카카오 · 애플은 형태만 보여 주는 가짜 값이다 (보내면 401)
+   - 401 `SOCIAL_TOKEN_INVALID` 가 나면: ① `provider` 가 `GOOGLE` 인지 ② 서버 기동 로그에 `DEV_TEST_LOGIN 이 켜져 있다` 경고가 찍혔는지 (없으면 `.env` 에 `DEV_TEST_LOGIN=true` 를 넣고 서버를 다시 띄운다)
 
 4. 200 응답 예
 
@@ -60,10 +63,10 @@
 
 ## 3. 받은 토큰 쓰기
 
-| 토큰           | 수명  | 쓰는 곳                                                                                                 |
-| -------------- | ----- | ------------------------------------------------------------------------------------------------------- |
-| `accessToken`  | 1시간 | Swagger 오른쪽 위 **Authorize** 에 붙여 넣으면 `Authorization: Bearer` 로 붙는다 (3단위부터 Bearer API) |
-| `refreshToken` | 30일  | 재발급·로그아웃 요청 본문 (3단위)                                                                       |
+| 토큰           | 수명  | 쓰는 곳                                                                                                                             |
+| -------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `accessToken`  | 1시간 | Swagger 오른쪽 위 **Authorize** 에 붙여 넣으면 `Authorization: Bearer` 로 붙는다. 새로고침해도 유지된다 (Logout 을 누르면 지워진다) |
+| `refreshToken` | 30일  | 재발급·로그아웃 요청 본문 (3단위)                                                                                                   |
 
 ### 재발급 — `POST /auth/token/refresh` (인증 없음)
 
@@ -113,7 +116,22 @@
 - `title` 의 HTML 은 지워지고, 공백만·251자 이상은 400
 - 남의 할 일 · 삭제된 할 일 · 없는 id 는 모두 404 `TODO_NOT_FOUND`
 
-## 4. 기기 3대 제한 확인
+## 4. Postman 으로 테스트
+
+`docs/postman/` 의 두 파일을 쓴다. 준비(1장)는 Swagger 와 같다.
+
+1. Postman → **Import** → `harukok.postman_collection.json` · `harukok.local.postman_environment.json` 을 가져온다
+2. 오른쪽 위 환경 선택에서 **harukok local** 을 고른다 (`baseUrl=http://localhost:3000`, `deviceId=postman`)
+3. **auth › 테스트 계정 로그인** 을 실행 → 응답의 `accessToken` · `refreshToken` 이 환경 변수에 자동 저장된다
+4. 나머지 요청은 컬렉션 인증(`Bearer {{accessToken}}`)으로 바로 실행된다
+   - **todos › 할 일 등록** 을 실행하면 응답 `id` 가 `todoId` 에 저장되고, 수정 · 완료 · 삭제 · 되돌리기가 그 할 일을 쓴다
+5. 1시간 뒤 401 `ACCESS_TOKEN_INVALID` 가 나면 **auth › 토큰 재발급** — 새 토큰 둘이 다시 저장된다
+
+- ⚠️ **로그아웃**은 refreshToken 을 폐기하고, **회원 탈퇴**는 테스트 계정을 지운다. 그 뒤에는 다시 로그인
+- 환경 파일을 다시 내보내 커밋하지 않는다 — 토큰 값이 들어간다. 커밋본은 토큰이 빈 값이어야 한다 (`test/tooling/postman.spec.ts` 가 검사)
+- API 를 추가 · 변경하면 컬렉션도 고친다. 안 고치면 `test/swagger.e2e-spec.ts` 가 실패한다 (컬렉션의 메서드 · 경로를 Swagger 문서의 전체 API 와 대조)
+
+## 5. 기기 3대 제한 확인
 
 `deviceId` 를 바꿔 가며 로그인해 본다.
 
@@ -130,7 +148,7 @@ SELECT device_id, created_at, revoked_at
  ORDER BY created_at;
 ```
 
-## 5. 오류 응답 확인
+## 6. 오류 응답 확인
 
 | 보내는 것                                               | 응답                                                   |
 | ------------------------------------------------------- | ------------------------------------------------------ |
@@ -141,7 +159,7 @@ SELECT device_id, created_at, revoked_at
 | 정의되지 않은 필드 (예: `agreement`)                    | 400 `VALIDATION_FAILED`                                |
 | `DEV_TEST_LOGIN=false` 인 서버에 `dev-test-token`       | 401 `SOCIAL_TOKEN_INVALID`                             |
 
-## 6. 테스트 로그인으로 확인할 수 없는 것
+## 7. 테스트 로그인으로 확인할 수 없는 것
 
 테스트 토큰은 **토큰 검증 단계만 건너뛴다**. 아래는 실제 제공자 토큰이 있어야 확인된다.
 

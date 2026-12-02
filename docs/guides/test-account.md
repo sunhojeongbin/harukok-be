@@ -42,9 +42,10 @@ POST /auth/social/login
 
 ## 값을 바꿀 때
 
-계정 값은 두 곳에 있고 **반드시 같아야 한다** (다르면 시드한 계정으로 로그인되지 않는다). `test/tooling/db-seed.spec.ts` 가 둘을 대조한다.
+계정 값은 세 곳에 있고 **반드시 같아야 한다** (다르면 시드한 계정이나 Postman 으로 로그인되지 않는다). 앱과 시드는 `test/tooling/db-seed.spec.ts` 가 대조한다.
 
 - 앱: `src/modules/auth/social/dev-test-login.ts` (`DEV_TEST_IDENTITY`, `DEV_TEST_ID_TOKEN`)
 - 시드: `scripts/db-seed.cjs` (`TEST_ACCOUNT`)
+- Postman: `docs/postman/harukok.postman_collection.json` 의 테스트 계정 로그인 본문 (`provider` · `idToken`). `test/tooling/postman.spec.ts` 가 대조한다
 
 e2e 테스트는 이 계정과 무관하게 `harukok_test` 를 매번 초기화해서 쓴다.
