@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/sunhojeongbin/harukok-backend
+  IMAGE: ghcr.io/sunhojeongbin/harukok-be
 
 jobs:
   test:
@@ -75,7 +75,7 @@ jobs:
             docker run --rm \
               --network container:$(docker compose ps -q postgres) \
               --env-file migrate.env \
-              ghcr.io/sunhojeongbin/harukok-backend:${{ github.sha }} \
+              ${{ env.IMAGE }}:${{ github.sha }} \
               node scripts/db-migrate.cjs up
             docker compose up -d
             docker image prune -f
