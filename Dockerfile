@@ -22,6 +22,10 @@ WORKDIR /app
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./
+# 배포 시 마이그레이션 실행용 (deploy.yml 이 별도 컨테이너로 db-migrate.cjs up 실행)
+COPY --chown=node:node migrations ./migrations
+COPY --chown=node:node scripts/db-migrate.cjs scripts/env.cjs ./scripts/
+COPY --chown=node:node scripts/lib/db-guard.cjs ./scripts/lib/
 USER node
 EXPOSE 4000
 CMD ["node", "dist/main.js"]
