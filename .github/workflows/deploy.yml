@@ -26,7 +26,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run lint:check
+      - run: npm run lint
       - run: npm test -- --runInBand
 
   build:
@@ -65,6 +65,18 @@ jobs:
             cd /opt/harukok
             export IMAGE_TAG=${{ github.sha }}
             docker compose pull api
+            # DB 기동 및 준비 대기
+            docker compose up -d postgres
+            for i in $(seq 1 30); do
+              docker compose exec -T postgres pg_isready -q && break
+              sleep 2
+            done
+            # 마이그레이션 (postgres 컨테이너 네트워크 공유 → 127.0.0.1 로 접속)
+            docker run --rm \
+              --network container:$(docker compose ps -q postgres) \
+              --env-file migrate.env \
+              ghcr.io/sunhojeongbin/harukok-backend:${{ github.sha }} \
+              node scripts/db-migrate.cjs up
             docker compose up -d
             docker image prune -f
             for i in $(seq 1 30); do
