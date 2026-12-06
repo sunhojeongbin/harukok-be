@@ -15,6 +15,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 FROM node:24-alpine
+# GHCR 패키지를 이 저장소에 연결
+LABEL org.opencontainers.image.source=https://github.com/sunhojeongbin/harukok-be
 ENV NODE_ENV=production
 # 운영 포트. 서버 .env 의 PORT 로 덮어쓸 수 있다
 ENV PORT=4000
