@@ -16,10 +16,12 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 FROM node:24-alpine
 ENV NODE_ENV=production
+# 운영 포트. 서버 .env 의 PORT 로 덮어쓸 수 있다
+ENV PORT=4000
 WORKDIR /app
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./
 USER node
-EXPOSE 3000
+EXPOSE 4000
 CMD ["node", "dist/main.js"]
