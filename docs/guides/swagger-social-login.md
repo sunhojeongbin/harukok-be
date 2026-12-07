@@ -101,20 +101,22 @@
 
 ### 할 일 — `/todos` (Bearer)
 
-| 요청                                                       | 본문 · 쿼리                                      | 응답                                                                             |
-| ---------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------- |
-| `GET /todos?date=2026-11-17`                               | —                                                | 200 그 날짜 목록 (생성순, 삭제한 것 제외)                                        |
-| `POST /todos`                                              | `{ "title": "장보기", "dueDate": "2026-11-17" }` | 201                                                                              |
-| `PATCH /todos/{todoId}`                                    | `{ "title": "..." }`                             | 200. 날짜는 수정 불가 — `dueDate` 를 보내면 400                                  |
-| `PATCH /todos/{todoId}/completion`                         | `{ "completed": true }`                          | 200 `{ id, completedAt }` — 다시 보내도 처음 완료 시각 유지                      |
-| `DELETE /todos/{todoId}`                                   | —                                                | 204 (다시 보내도 204)                                                            |
-| `POST /todos/{todoId}/restore`                             | —                                                | 200 되살린 할 일 (같은 자리로 돌아온다)                                          |
-| `GET /todos/stats?startDate=2026-10-26&endDate=2026-12-06` | —                                                | 200 `[{ date, totalCount, completedCount }]` — 범위의 모든 날짜, 없는 날은 0 · 0 |
+| 요청                                                       | 본문 · 쿼리                                                                                            | 응답                                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `GET /todos?date=2026-11-17`                               | —                                                                                                      | 200 그 날짜 목록 (생성순, 삭제한 것 제외)                                        |
+| `POST /todos`                                              | `{ "title": "장보기", "dueDate": "2026-11-17" }`                                                       | 201                                                                              |
+| `PATCH /todos/{todoId}`                                    | `{ "title": "..." }`                                                                                   | 200. 날짜는 수정 불가 — `dueDate` 를 보내면 400                                  |
+| `PATCH /todos/{todoId}/completion`                         | `{ "completed": true }`                                                                                | 200 `{ id, completedAt }` — 다시 보내도 처음 완료 시각 유지                      |
+| `DELETE /todos/{todoId}`                                   | —                                                                                                      | 204 (다시 보내도 204)                                                            |
+| `POST /todos/{todoId}/restore`                             | —                                                                                                      | 200 되살린 할 일 (같은 자리로 돌아온다)                                          |
+| `GET /todos/stats?startDate=2026-10-26&endDate=2026-12-06` | —                                                                                                      | 200 `[{ date, totalCount, completedCount }]` — 범위의 모든 날짜, 없는 날은 0 · 0 |
+| `POST /todos/sync`                                         | `{ "todos": [{ "id": "<UUID v7>", "title": "장보기", "dueDate": "2026-11-17", "completed": false }] }` | 200 `{ syncedCount }` — 게스트 할 일 일괄 업로드. 같은 id 를 다시 보내면 0       |
 
 - `dueDate`·`date`·`startDate`·`endDate` 는 `YYYY-MM-DD` 만 — `2026-11-17T00:00:00+09:00`, `2026-02-30` 은 400
 - 달력 현황은 `startDate ≤ endDate`, 양 끝 포함 최대 42일 (월간 6주 그리드). 넘으면 400
 - `title` 의 HTML 은 지워지고, 공백만·251자 이상은 400
 - 남의 할 일 · 삭제된 할 일 · 없는 id 는 모두 404 `TODO_NOT_FOUND`
+- 게스트 동기화는 1~500건, `id` 는 UUID v7 만. 항목 하나라도 무효면 400 이고 아무것도 저장되지 않는다. 본문 한도는 이 경로만 1MB (다른 API 는 100KB)
 
 ## 4. Postman 으로 테스트
 

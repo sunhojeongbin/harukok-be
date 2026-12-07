@@ -28,7 +28,7 @@
 2. 같은 `id` 에 제목을 바꿔서 재전송하는 경우 → 기존 제목 유지, `syncedCount: 0` (Task 2 e2e)
 3. 다른 사용자의 할 일 `id` 를 보내는 경우 → 그 사람의 행은 그대로이고 내 계정에는 들어오지 않는다 (Task 2 e2e)
 4. HTML 만 있는 제목(`<b></b>`)처럼 정리 후 비는 항목이 하나 섞인 경우 → 400, 0건 저장 (Task 2 e2e)
-5. 최대 크기 요청(250자 한글 제목 × 500건, 약 450KB) → Express 기본 JSON 한도(100KB)에 걸려 413 이 나면 안 된다. JSON 한도를 1MB 로 올린다 (Task 2, 내 판단)
+5. 최대 크기 요청(250자 한글 제목 × 500건, 약 450KB) → Express 기본 JSON 한도(100KB)에 걸려 413 이 나면 안 된다. `/todos/sync` 경로만 JSON 한도를 1MB 로 올린다 (Task 2, 내 판단. 전역 100KB 는 보안 e2e 가 고정)
 
 ---
 
@@ -117,7 +117,7 @@ describe('POST /todos/sync', () => {
   - `@Post('sync') @HttpCode(HttpStatus.OK)`, `@ApiOkResponse({ type: SyncTodosResponseDto })`, `@ApiBadRequestResponse` (VALIDATION_FAILED: 0~500건 · v7 아님 · 항목 하나라도 무효면 전부 거부), `@ApiNotFoundResponse` (USER_NOT_FOUND)
   - `ApiOperation` description: "로그인 직후 게스트 할 일을 일괄 업로드. 같은 id 는 건너뛴다 (재전송 안전)"
   - `TodosModule.providers` 에 `SyncTodosUseCase` 추가
-  - `configureApp` 에 `(app as NestExpressApplication).useBodyParser('json', { limit: '1mb' })` 를 넣는다 (`@nestjs/platform-express`). 이유는 Review Focus 5번
+  - `configureApp` 에 `app.use('/todos/sync', <이름 있는 래퍼>(json({ limit: '1mb' })))` 를 넣는다. 전역 `useBodyParser` 는 보안 e2e(100KB → 413)를 깨고, 래퍼 없이 `json()` 을 쓰면 Nest 가 전역 기본 파서를 건너뛴다
 
 - [ ] **Step 4: 통과 확인**: Step 2 와 같은 명령을 실행해 전부 PASS 가 나와야 한다. 이어서 `npm run test:e2e -- swagger.e2e-spec.ts` 도 PASS 여야 한다
 
