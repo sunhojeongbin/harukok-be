@@ -33,6 +33,8 @@ import {
   CompletionResponseDto,
   CreateTodoRequestDto,
   ListTodosQueryDto,
+  SyncTodosRequestDto,
+  SyncTodosResponseDto,
   TodoResponseDto,
   TodoStatsDayResponseDto,
   TodoStatsQueryDto,
@@ -44,6 +46,7 @@ import { DeleteTodoUseCase } from '../usecases/delete-todo.usecase';
 import { GetTodoStatsUseCase } from '../usecases/get-todo-stats.usecase';
 import { ListTodosUseCase } from '../usecases/list-todos.usecase';
 import { RestoreTodoUseCase } from '../usecases/restore-todo.usecase';
+import { SyncTodosUseCase } from '../usecases/sync-todos.usecase';
 import { UpdateTodoUseCase } from '../usecases/update-todo.usecase';
 import { TodoIdPipe } from './todo-id.pipe';
 
@@ -75,6 +78,7 @@ export class TodosController {
     private readonly deleteTodo: DeleteTodoUseCase,
     private readonly restoreTodo: RestoreTodoUseCase,
     private readonly todoStats: GetTodoStatsUseCase,
+    private readonly syncTodos: SyncTodosUseCase,
   ) {}
 
   // ':todoId' 경로보다 먼저 둔다 — v1 에는 GET /todos/{todoId} 가 없지만 v1.1 에서 생겨도 충돌하지 않게 (API 설계서 4장 13번)
@@ -135,6 +139,30 @@ export class TodosController {
     @Body() body: CreateTodoRequestDto,
   ): Promise<TodoResponseDto> {
     return this.createTodo.execute(userId, body);
+  }
+
+  @Post('sync')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: '게스트 할 일 동기화',
+    description:
+      '로그인 직후 게스트 모드에서 기기에 저장한 할 일을 일괄 업로드한다. 같은 id 는 건너뛴다(재전송 안전). 완료 시각은 서버 시각',
+  })
+  @ApiOkResponse({ type: SyncTodosResponseDto })
+  @ApiBadRequestResponse({
+    type: ErrorResponseDto,
+    description:
+      'VALIDATION_FAILED — 0건 · 501건 이상 · id 가 UUID v7 아님 · 항목 하나라도 무효면 전부 거부',
+  })
+  @ApiNotFoundResponse({
+    type: ErrorResponseDto,
+    description: 'USER_NOT_FOUND — 탈퇴 후 남은 토큰',
+  })
+  sync(
+    @CurrentUserId() userId: string,
+    @Body() body: SyncTodosRequestDto,
+  ): Promise<SyncTodosResponseDto> {
+    return this.syncTodos.execute(userId, body);
   }
 
   @Patch(':todoId')

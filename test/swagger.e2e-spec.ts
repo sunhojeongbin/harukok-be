@@ -288,6 +288,8 @@ describe('Swagger /docs (e2e)', () => {
         'SessionRequestDto',
         'CreateTodoRequestDto',
         'UpdateTodoRequestDto',
+        'SyncTodosRequestDto',
+        'SyncTodoItemDto',
       ];
       const missing = requests.flatMap((schema) =>
         Object.entries(doc.components.schemas?.[schema]?.properties ?? {})
@@ -379,6 +381,9 @@ describe('Swagger /docs (e2e)', () => {
           'TermResponseDto',
           'TodoResponseDto',
           'TodoStatsDayResponseDto',
+          'SyncTodoItemDto',
+          'SyncTodosRequestDto',
+          'SyncTodosResponseDto',
           'UpdateTodoRequestDto',
           'UserMeResponseDto',
         ].sort(),

@@ -72,7 +72,7 @@ const envValue = (key: string) =>
   environment.values.find((v) => v.key === key)?.value;
 
 describe('Postman 컬렉션 (docs/postman)', () => {
-  it('엔드포인트 14개를 빠짐없이 담는다', () => {
+  it('엔드포인트 15개를 빠짐없이 담는다', () => {
     expect(requests.map((r) => `${r.method} ${r.path}`).sort()).toEqual(
       [
         'GET /health',
@@ -89,6 +89,7 @@ describe('Postman 컬렉션 (docs/postman)', () => {
         'PATCH /todos/:todoId/completion',
         'DELETE /todos/:todoId',
         'POST /todos/:todoId/restore',
+        'POST /todos/sync',
       ].sort(),
     );
   });
