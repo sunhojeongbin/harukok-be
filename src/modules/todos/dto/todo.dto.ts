@@ -1,5 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsString,
+  IsUUID,
+  ValidateNested,
+} from 'class-validator';
 import { StripHtml } from '../../../common/text/strip-html';
 import { IsDateOnly } from '../../../common/validation/date-only';
 import { TextLength } from '../../../common/validation/text-length';
@@ -129,4 +138,56 @@ export class TodoStatsDayResponseDto {
 
   @ApiProperty({ example: 1, description: '그날 완료한 할 일 개수' })
   completedCount: number;
+}
+
+/** 게스트가 기기에서 만든 할 일 1건 (POST /todos/sync) */
+export class SyncTodoItemDto {
+  @ApiProperty({
+    format: 'uuid',
+    example: '01930000-0000-7000-8000-000000000001',
+    description:
+      '앱이 기기에서 할 일을 만들 때 붙인 UUID v7. 그대로 할 일 ID 가 되고, 이미 있으면 건너뛴다',
+  })
+  @IsUUID('7')
+  id: string;
+
+  @ApiProperty(TITLE_DOC)
+  @StripHtml()
+  @IsString()
+  @TextLength(1, 250)
+  title: string;
+
+  @ApiProperty({ ...DATE_FORMAT, description: '할 일 날짜' })
+  @IsDateOnly()
+  dueDate: string;
+
+  @ApiProperty({
+    description: '완료 여부. true 면 완료 시각은 서버 시각으로 기록된다',
+  })
+  @IsBoolean()
+  completed: boolean;
+}
+
+export class SyncTodosRequestDto {
+  @ApiProperty({
+    type: [SyncTodoItemDto],
+    minItems: 1,
+    maxItems: 500,
+    description:
+      '올릴 게스트 할 일 (1~500건). 하나라도 무효면 전부 거부하고 아무것도 저장하지 않는다',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => SyncTodoItemDto)
+  todos: SyncTodoItemDto[];
+}
+
+export class SyncTodosResponseDto {
+  @ApiProperty({
+    example: 2,
+    description: '이번에 새로 저장한 할 일 수. 재전송이면 0',
+  })
+  syncedCount: number;
 }
