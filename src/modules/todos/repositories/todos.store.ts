@@ -12,6 +12,14 @@ export interface TodoRecord {
   createdAt: Date;
 }
 
+/** 게스트 동기화 1건 — id 는 앱이 만든 UUID v7 */
+export interface SyncTodoInput {
+  id: string;
+  title: string;
+  dueDate: string;
+  completed: boolean;
+}
+
 export type DeleteOutcome = 'DELETED' | 'ALREADY_DELETED' | 'NOT_FOUND';
 
 // due_date 는 ::text 로 꺼낸다 (Date 로 받으면 서버 타임존에 따라 하루 밀린다)
@@ -22,6 +30,16 @@ const COLUMNS =
 export const LIST_TODOS_SQL = `SELECT ${COLUMNS} FROM todos
   WHERE user_id = $1 AND due_date = $2 AND deleted_at IS NULL
   ORDER BY id`;
+
+/**
+ * 게스트 동기화 (API 설계서 4장 14번). 한 문장이라 전부 저장 또는 전부 실패.
+ * 같은 id 가 이미 있으면 DO NOTHING — 재전송 · 요청 내 중복 · 타인 소유 행을 절대 바꾸지 않는다. 완료 시각은 서버 now()
+ */
+const SYNC_TODOS_SQL = `INSERT INTO todos (id, user_id, title, due_date, completed_at)
+  SELECT t.id, $1, t.title, t.due_date, CASE WHEN t.completed THEN now() END
+  FROM unnest($2::uuid[], $3::text[], $4::date[], $5::boolean[]) AS t(id, title, due_date, completed)
+  ON CONFLICT (id) DO NOTHING
+  RETURNING id`;
 
 interface TodoRow {
   id: string;
@@ -91,6 +109,8 @@ export interface TodosStore {
     startDate: string,
     endDate: string,
   ): Promise<TodoDayCount[]>;
+  /** 새로 저장한 건수. 같은 id 가 이미 있으면(재전송 · 타인 소유) 건너뛴다. 사용자가 없으면 NULL */
+  sync(userId: string, todos: SyncTodoInput[]): Promise<number | null>;
 }
 
 @Injectable()
@@ -204,6 +224,25 @@ export class PgTodosStore implements TodosStore {
     endDate: string,
   ): Promise<TodoDayCount[]> {
     return this.dataSource.query(TODO_STATS_SQL, [startDate, endDate, userId]);
+  }
+
+  async sync(userId: string, todos: SyncTodoInput[]): Promise<number | null> {
+    try {
+      const rows: { id: string }[] = await this.dataSource.query(
+        SYNC_TODOS_SQL,
+        [
+          userId,
+          todos.map((t) => t.id),
+          todos.map((t) => t.title),
+          todos.map((t) => t.dueDate),
+          todos.map((t) => t.completed),
+        ],
+      );
+      return rows.length;
+    } catch (error) {
+      if (isUserForeignKeyViolation(error)) return null;
+      throw error;
+    }
   }
 }
 

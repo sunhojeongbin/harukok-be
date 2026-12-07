@@ -1,10 +1,10 @@
 > 노션 원본: https://app.notion.com/p/417b98b30299801ab97fe1ec4570db74
-> 원본 최종 수정: 2026-11-26 (홈 달력 현황 `GET /todos/stats` 추가 · 할 일 수정에서 날짜 제거 · 현황 응답을 날짜별 배열로)
-> 동기화: 2026-11-26 (노션 → 저장소 한 방향. 이 파일을 직접 고치지 말 것)
+> 원본 최종 수정: 2026-12-07 (게스트 모드 할 일 동기화 `POST /todos/sync` 추가)
+> 동기화: 2026-12-07 (노션 → 저장소 한 방향. 이 파일을 직접 고치지 말 것)
 
 # 🔌 API 설계서 (MVP v1)
 
-**엔드포인트 13개** (인증·계정 6 / 할 일 7)
+**엔드포인트 14개** (인증·계정 6 / 할 일 8)
 
 - 기준 문서: [MVP v1 기능 명세서 (재정의)](00-feature-spec.md) · [DB 설계서 (MVP v1)](02-db-design.md)
 - 스택: NestJS + TypeORM / PostgreSQL 18
@@ -28,6 +28,7 @@
 | 9 | 애플 토큰 검증 | `identityToken` 검증 + `authorizationCode` 교환 **둘 다** | 탈퇴 시 `/auth/revoke`가 refresh token을 요구한다. Apple TN3194 권장 흐름 (5-6) |
 | 10 | 소셜 연동 해제 | 애플 서버 revoke · 카카오 서버 unlink(어드밌 키) · 구글 클라이언트 disconnect | 토큰을 저장해야 하는 것은 애플뿐이다 (5-6) |
 | 11 | 홈 달력 할 일 현황 | 기간 기반 `GET /todos/stats?startDate=&endDate=` 1개 — 주간·월간 공용 (2026-11-26 추가) | 모드별 API를 두면 주 시작 요일·월간 6주 그리드 규칙을 서버가 알아야 한다. ID는 넣지 않고 개수만 (5-7) |
+| 12 | 게스트 모드 할 일 동기화 | 기기 저장 → 로그인 직후 `POST /todos/sync` 일괄 업로드. 앱이 만든 UUID v7 을 할 일 ID 로 쓰고 `ON CONFLICT (id) DO NOTHING` (2026-12-07 추가) | 서버 익명 계정은 인증 단위 재작업 규모. Idempotency-Key 는 테이블·배치가 늘어난다 (14번) |
 
 ---
 
@@ -45,6 +46,7 @@
 | 홈 | 할 일 목록 조회 | `GET /todos?date=` |
 | 홈 | 완료 상태 변경 | `PATCH /todos/{todoId}/completion` |
 | 홈 | 달력 날짜별 할 일 현황 (주간·월간) — 기능 명세서 행 추가 필요 | `GET /todos/stats?startDate=&endDate=` |
+| 로그인 | 게스트 모드 할 일 동기화 | `POST /todos/sync` |
 | 할 일 작성 | 할 일 등록 | `POST /todos` |
 | 할 일 작성 | 할 일 수정 | `PATCH /todos/{todoId}` |
 | 할 일 작성 | 할 일 삭제 | `DELETE /todos/{todoId}` |
@@ -67,7 +69,7 @@
 
 ---
 
-## 3. 엔드포인트 목록 (13개)
+## 3. 엔드포인트 목록 (14개)
 
 ### 3-1. 인증 · 계정 (6개)
 
@@ -80,7 +82,7 @@
 | 5 | DELETE | `/users/me` | Bearer | 회원 탈퇴 (CASCADE 전체 파기) |
 | 6 | GET | `/terms` | 없음 | 현행 이용약관 (id · version · contentUrl) |
 
-### 3-2. 할 일 (7개)
+### 3-2. 할 일 (8개)
 
 | # | Method | Path | 인증 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -91,6 +93,7 @@
 | 11 | DELETE | `/todos/{todoId}` | Bearer | 소프트 삭제 |
 | 12 | POST | `/todos/{todoId}/restore` | Bearer | 삭제 되돌리기 |
 | 13 | GET | `/todos/stats?startDate=&endDate=` | Bearer | 기간 내 날짜별 할 일 개수 · 완료 개수 (홈 달력) |
+| 14 | POST | `/todos/sync` | Bearer | 게스트 할 일 일괄 업로드 (로그인 직후) |
 
 `/terms`를 둔 이유: 약관 **본문**은 WebView(서버 개발 없음)지만, 현행 약관의 링크와 버전은 서버가 알려줘야 한다. 앱에 하드코딩하면 약관 개정 시 앱 업데이트 없이는 반영되지 않는다. 동의 이력은 가입 시 서버가 같은 현행 약관(`terms.id`)로 기록한다. DB 설계서가 `version` UNIQUE로 개정 이력을 누적하도록 잡아둔 것과 짝이 맞는다. 약관은 **이용약관 1종**이다. 개인정보 처리방침은 동의 이력을 두지 않고 앱이 노션 링크로 보여준다.
 
@@ -246,6 +249,23 @@
 - 날짜는 `to_char`로 문자열화한다 — 드라이버의 date → JS `Date` 변환에서 서버 타임존 때문에 하루 밀리는 것을 막는다 (DB 설계서 5-1과 같은 문제)
 - 에러: `VALIDATION_FAILED`(400) · `ACCESS_TOKEN_INVALID`(401)
 - ⚠️ 경로 충돌 — v1에는 `GET /todos/{todoId}`가 없어 충돌하지 않는다. v1.1에서 단건 조회를 추가하면 `stats`를 먼저 선언하거나 `todoId`에 `ParseUUIDPipe`를 건다
+
+---
+
+### 14. POST `/todos/sync` (2026-12-07 추가)
+
+- 용도: 게스트 모드에서 기기에만 저장한 할 일을 **로그인 직후** 계정으로 일괄 업로드
+- 요청: `{ todos: [{ id, title, dueDate, completed }] }` — 1\~500건
+  - `id`: 앱이 기기에서 할 일을 만들 때 붙인 **UUID v7** (목록이 `ORDER BY id` 라 v7 이어야 게스트가 만든 순서가 유지된다)
+  - `title` · `dueDate`: 등록과 같은 검증 (6-2)
+  - `completed: true` → `completed_at = now()` — 기기 시각을 받지 않는다 (5-3)
+  - 게스트가 지운 할 일은 앱이 보내지 않는다
+- 응답 200: `{ syncedCount }` — 이번에 새로 저장된 수. 재전송이면 0
+- 처리: `INSERT … SELECT FROM unnest(...) ON CONFLICT (id) DO NOTHING` 한 문장 — 전부 저장 또는 전부 실패
+  - 같은 `id` 가 이미 있으면(재전송 · 요청 내 중복 · 드물게 타인 소유) 오류 없이 건너뛴다. 기존 행은 바뀌지 않는다
+  - 기존 계정의 할 일은 그대로 두고 **추가**만 한다
+- 에러: `VALIDATION_FAILED`(400, 항목 하나라도 무효면 0건 저장) · `ACCESS_TOKEN_INVALID`(401) · `USER_NOT_FOUND`(404, 탈퇴 후 잔여 토큰)
+- ⚠️ 앱은 200 을 받은 뒤에만 기기의 게스트 할 일을 지운다. 응답 전에 끊기면 그대로 다시 보내면 된다 (멱등)
 
 ---
 

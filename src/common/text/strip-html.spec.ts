@@ -21,6 +21,8 @@ describe('stripHtml', () => {
       ['쪼갠 태그', '<scr<b>ipt>alert(1)</scr</b>ipt>'],
       ['닫는 태그만', 'x</script'],
       ['주석', '<!-- x --><script>1</script>'],
+      ['꺾쇠 겹침', '<<a href=x'],
+      ['꺾쇠 여러 개', 'x<<<<script'],
     ])('%s', (_label, input) => {
       const out = stripHtml(input);
 
@@ -30,6 +32,29 @@ describe('stripHtml', () => {
     it('부등호로 쓴 < 는 남긴다 (뒤에 글자가 오지 않으면 태그가 아니다)', () => {
       expect(stripHtml('1 < 2 그리고 3 <= 4')).toBe('1 < 2 그리고 3 <= 4');
     });
+  });
+});
+
+// 닫히지 않은 '<a' 가 이어진 입력에서 정규식이 길이의 제곱으로 느려지면, 1MB 본문 하나로 서버가 멈춘다 (POST /todos/sync)
+describe('stripHtml 성능', () => {
+  it("닫히지 않은 태그 시작 20만 자('<a' × 10만)도 1초 안에 끝난다", () => {
+    const started = Date.now();
+    stripHtml('<a'.repeat(100_000));
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it.each([
+    [
+      "겹친 태그 '<a' × 10만 + '>' × 10만",
+      '<a'.repeat(100_000) + '>'.repeat(100_000),
+    ],
+    ["'<' 20만 개", '<'.repeat(200_000)],
+    ["'<' 20만 개 뒤 글자", '<'.repeat(200_000) + 'a'],
+  ])('%s 도 1초 안에 끝나고 태그 시작이 남지 않는다', (_label, input) => {
+    const started = Date.now();
+    const out = stripHtml(input);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(out).not.toMatch(/<[a-zA-Z/!]/);
   });
 });
 

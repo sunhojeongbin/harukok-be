@@ -375,6 +375,143 @@ describe('할 일 (e2e)', () => {
     });
   });
 
+  describe('POST /todos/sync', () => {
+    // v7 형식의 가짜 id (버전 자리 7, variant 자리 8)
+    const v7 = (n: number) =>
+      `01930000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+    const item = (n: number, over: Record<string, unknown> = {}) => ({
+      id: v7(n),
+      title: `게스트 할 일 ${n}`,
+      dueDate: '2026-11-17',
+      completed: false,
+      ...over,
+    });
+    const sync = (todos: unknown, token = me.token) =>
+      http().post('/todos/sync').set(auth(token)).send({ todos });
+    const myCount = async () =>
+      Number(
+        (
+          await db.query<{ n: string }>(
+            'SELECT count(*) AS n FROM todos WHERE user_id = $1',
+            [me.id],
+          )
+        ).rows[0].n,
+      );
+
+    it('200 { syncedCount }: 목록에 생기고 id 는 보낸 값 그대로, 순서는 id 순', async () => {
+      const res = await sync([item(2), item(1)]);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ syncedCount: 2 });
+      expect((await list()).map((t) => t.id)).toEqual([v7(1), v7(2)]);
+    });
+
+    it('completed: true 는 서버 시각으로 완료, false 는 미완료', async () => {
+      const before = Date.now();
+      await sync([item(1, { completed: true }), item(2)]);
+      const after = Date.now();
+
+      const done = (await row(v7(1))).completed_at;
+      expect(done).not.toBeNull();
+      expect(done!.getTime()).toBeGreaterThanOrEqual(before - 1000);
+      expect(done!.getTime()).toBeLessThanOrEqual(after + 1000);
+      expect((await row(v7(2))).completed_at).toBeNull();
+    });
+
+    it('재전송(제목을 바꿔도)은 syncedCount 0, 기존 행 그대로', async () => {
+      await sync([item(1)]);
+      const res = await sync([item(1, { title: '바뀐 제목' })]);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ syncedCount: 0 });
+      expect((await row(v7(1))).title).toBe('게스트 할 일 1');
+    });
+
+    it('요청 안에 같은 id 가 두 번 오면 1건만, syncedCount 1', async () => {
+      const res = await sync([item(1), item(1, { title: '중복' })]);
+
+      expect(res.body).toEqual({ syncedCount: 1 });
+      expect(await myCount()).toBe(1);
+    });
+
+    it('남의 할 일 id 는 건너뛰고 그 행은 바뀌지 않는다', async () => {
+      const theirs = await create('남의 할 일', '2026-11-17', other.token);
+
+      const res = await sync([item(1, { id: theirs.id, title: '덮어쓰기' })]);
+
+      expect(res.body).toEqual({ syncedCount: 0 });
+      expect((await row(theirs.id)).title).toBe('남의 할 일');
+      expect(await list()).toEqual([]);
+    });
+
+    it('기존 할 일은 그대로 두고 더한다', async () => {
+      await create('원래 있던 할 일');
+      await sync([item(1)]);
+
+      expect(await list()).toHaveLength(2);
+    });
+
+    it('400 VALIDATION_FAILED, 0건 저장: [] · 501건 · v4 id · 시각 포함 dueDate · completed 누락 · 정리 후 빈 제목 섞임', async () => {
+      const bad: unknown[] = [
+        [],
+        Array.from({ length: 501 }, (_, i) => item(i + 1)),
+        [item(1, { id: '0b9e1c4a-3f6d-4a8b-9c2e-5d7f1a3b6c8e' })],
+        [item(1, { dueDate: '2026-11-17T00:00:00+09:00' })],
+        [{ id: v7(1), title: '완료 누락', dueDate: '2026-11-17' }],
+        [item(1), item(2, { title: '<b></b>' })],
+        'not-an-array',
+      ];
+      for (const todos of bad) {
+        const res = await sync(todos);
+        expect(res.status).toBe(400);
+        expect((res.body as { code: string }).code).toBe('VALIDATION_FAILED');
+      }
+      expect(await myCount()).toBe(0);
+    });
+
+    it('250자 한글 제목 × 500건(약 450KB)도 받는다', async () => {
+      const todos = Array.from({ length: 500 }, (_, i) =>
+        item(i + 1, { title: '가'.repeat(250) }),
+      );
+
+      const res = await sync(todos);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ syncedCount: 500 });
+    });
+
+    it('1MB 를 넘으면 413 PAYLOAD_TOO_LARGE (한도는 이 경로만 1MB)', async () => {
+      const res = await sync([item(1, { title: 'a'.repeat(1_100_000) })]);
+
+      expect(res.status).toBe(413);
+      expect((res.body as { code: string }).code).toBe('PAYLOAD_TOO_LARGE');
+    });
+
+    it('제목의 HTML 은 지운다', async () => {
+      await sync([item(1, { title: '<b>장보기</b>' })]);
+
+      expect((await row(v7(1))).title).toBe('장보기');
+    });
+
+    it('Bearer 가 없으면 401 ACCESS_TOKEN_INVALID', async () => {
+      const res = await http()
+        .post('/todos/sync')
+        .send({ todos: [item(1)] });
+
+      expect(res.status).toBe(401);
+      expect((res.body as { code: string }).code).toBe('ACCESS_TOKEN_INVALID');
+    });
+
+    it('탈퇴 후 남은 토큰이면 404 USER_NOT_FOUND', async () => {
+      await db.query('DELETE FROM users WHERE id = $1', [me.id]);
+
+      const res = await sync([item(1)]);
+
+      expect(res.status).toBe(404);
+      expect((res.body as { code: string }).code).toBe('USER_NOT_FOUND');
+    });
+  });
+
   describe('PATCH /todos/{todoId}', () => {
     it('title 만 바꾼다', async () => {
       const t = await create('원래');

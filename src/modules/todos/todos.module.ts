@@ -7,6 +7,7 @@ import { DeleteTodoUseCase } from './usecases/delete-todo.usecase';
 import { GetTodoStatsUseCase } from './usecases/get-todo-stats.usecase';
 import { ListTodosUseCase } from './usecases/list-todos.usecase';
 import { RestoreTodoUseCase } from './usecases/restore-todo.usecase';
+import { SyncTodosUseCase } from './usecases/sync-todos.usecase';
 import { UpdateTodoUseCase } from './usecases/update-todo.usecase';
 
 @Module({
@@ -19,6 +20,7 @@ import { UpdateTodoUseCase } from './usecases/update-todo.usecase';
     DeleteTodoUseCase,
     RestoreTodoUseCase,
     GetTodoStatsUseCase,
+    SyncTodosUseCase,
     { provide: TODOS_STORE, useClass: PgTodosStore },
   ],
 })

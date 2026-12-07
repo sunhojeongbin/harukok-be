@@ -291,6 +291,33 @@
           }
         },
         {
+          "name": "게스트 할 일 동기화",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"todos\": [\n    {\n      \"id\": \"01930000-0000-7000-8000-000000000001\",\n      \"title\": \"게스트로 적은 할 일\",\n      \"dueDate\": \"2026-12-02\",\n      \"completed\": false\n    },\n    {\n      \"id\": \"01930000-0000-7000-8000-000000000002\",\n      \"title\": \"게스트로 끝낸 할 일\",\n      \"dueDate\": \"2026-12-02\",\n      \"completed\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/todos/sync",
+              "host": ["{{baseUrl}}"],
+              "path": ["todos", "sync"]
+            },
+            "description": "로그인 직후 게스트 할 일 일괄 업로드. 같은 id 로 다시 보내면 syncedCount 0 (재전송 안전)"
+          }
+        },
+        {
           "name": "할 일 수정",
           "request": {
             "method": "PATCH",

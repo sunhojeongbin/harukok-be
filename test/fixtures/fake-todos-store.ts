@@ -37,6 +37,7 @@ export function fakeStore(
     softDelete: jest.fn(),
     restore: jest.fn(),
     countByDate: jest.fn(),
+    sync: jest.fn(),
     ...overrides,
   };
 }
