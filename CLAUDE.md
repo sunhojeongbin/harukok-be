@@ -99,3 +99,4 @@
 
 - 브랜치 `feat/<단위>` (설정·문서 작업은 `chore/`, `docs/`), `main` 직접 push 금지
 - Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:` …), 메시지는 한국어
+- 커밋 메시지에 `Co-Authored-By: Claude …` 같은 AI 공동 작성자 줄을 넣지 않는다. PR 본문에도 `Generated with Claude Code` 같은 생성 표시를 넣지 않는다
