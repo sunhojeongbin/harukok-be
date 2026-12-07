@@ -33,6 +33,15 @@ describe('stripHtml', () => {
   });
 });
 
+// 닫히지 않은 '<a' 가 이어진 입력에서 정규식이 길이의 제곱으로 느려지면, 1MB 본문 하나로 서버가 멈춘다 (POST /todos/sync)
+describe('stripHtml 성능', () => {
+  it("닫히지 않은 태그 시작 20만 자('<a' × 10만)도 1초 안에 끝난다", () => {
+    const started = Date.now();
+    stripHtml('<a'.repeat(100_000));
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
 class FakeDto {
   @StripHtml()
   name?: unknown;
