@@ -173,6 +173,27 @@ export class SyncTodosRequestDto {
     type: [SyncTodoItemDto],
     minItems: 1,
     maxItems: 500,
+    // 기본 예시는 1건만 보인다 — 월이 다른 3건(완료 · 미완료 섞음)으로 보여 준다
+    example: [
+      {
+        id: '01930000-0000-7000-8000-000000000001',
+        title: '장보기',
+        dueDate: '2026-10-28',
+        completed: true,
+      },
+      {
+        id: '01930000-0000-7000-8000-000000000002',
+        title: '병원 예약',
+        dueDate: '2026-11-15',
+        completed: false,
+      },
+      {
+        id: '01930000-0000-7000-8000-000000000003',
+        title: '연말 정산 서류 준비',
+        dueDate: '2026-12-03',
+        completed: false,
+      },
+    ],
     description:
       '올릴 게스트 할 일 (1~500건). 하나라도 무효면 전부 거부하고 아무것도 저장하지 않는다',
   })

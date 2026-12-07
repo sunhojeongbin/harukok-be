@@ -281,6 +281,14 @@ describe('Swagger /docs (e2e)', () => {
     const prop = (schema: string, field: string) =>
       doc.components.schemas?.[schema]?.properties?.[field];
 
+    it('게스트 동기화 요청 예시는 월이 다른 할 일 3건이다', () => {
+      const example = prop('SyncTodosRequestDto', 'todos')?.example as
+        { dueDate: string }[] | undefined;
+
+      expect(example).toHaveLength(3);
+      expect(new Set(example?.map((t) => t.dueDate.slice(0, 7))).size).toBe(3);
+    });
+
     // 요청에 직접 입력하는 값 — 예시가 없으면 Swagger UI 에 "string" 만 보인다 (enum · boolean 은 UI 가 채운다)
     it('요청 DTO 의 문자열 필드에는 예시가 있다', () => {
       const requests = [
